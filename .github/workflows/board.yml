@@ -1,0 +1,33 @@
+name: Build board
+on:
+  workflow_dispatch: {}
+  schedule: [{cron: '41 16 * * *'}, {cron: '11 22 * * *'}]
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: board
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: {name: github-pages, url: '${{ steps.d.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -r requirements.txt
+      - name: Get data
+        run: bash get_data.sh
+      - name: Live models and prop prices
+        env: {ODDS_API_KEY: '${{ secrets.ODDS_API_KEY }}'}
+        run: python live.py || echo "Live pull failed, building without it"
+      - run: python generate.py
+      - name: Save the forward log
+        run: |
+          git config user.name consensus-bot
+          git config user.email consensus-bot@users.noreply.github.com
+          git add -f data/log.csv && git commit -qm "Log leans" || exit 0
+          git pull -q --rebase && git push -q
+      - run: mkdir -p _site && cp index.html board.json _site/
+      - uses: actions/upload-pages-artifact@v4
+        with: {path: _site}
+      - id: d
+        uses: actions/deploy-pages@v4

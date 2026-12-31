@@ -1,0 +1,6 @@
+data/*
+!data/log.csv
+__pycache__/
+_site/
+*.pkl
+board.json
